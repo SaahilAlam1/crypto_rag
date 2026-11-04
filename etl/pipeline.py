@@ -51,6 +51,26 @@ def load_articles(articles: list[dict]) -> dict[str, int]:
     return {"inserted": inserted, "existing_duplicates": len(rows) - inserted, "invalid": invalid}
 
 
+def record_run(started: datetime, finished: datetime, result: dict) -> None:
+    """Write one row to etl_runs (used by run_etl and by the Airflow DAG)."""
+    session = SessionLocal()
+    try:
+        session.add(EtlRun(
+            started_at=started,
+            finished_at=finished,
+            raw_items=result["raw_items"],
+            batch_duplicates=result["batch_duplicates"],
+            invalid=result["invalid"],
+            existing_duplicates=result["existing_duplicates"],
+            inserted=result["inserted"],
+            fetch_errors=result["fetch_errors"],
+            seconds=result["seconds"],
+        ))
+        session.commit()
+    finally:
+        session.close()
+
+
 def run_etl(max_pages_per_category: int = 5, categories: list[str] | None = None) -> dict:
     """Run full ETL: fetch, normalise, load, and record the run."""
     init_db()
@@ -74,22 +94,7 @@ def run_etl(max_pages_per_category: int = 5, categories: list[str] | None = None
         "skipped": load_stats["existing_duplicates"] + load_stats["invalid"],
     }
 
-    session = SessionLocal()
-    try:
-        session.add(EtlRun(
-            started_at=started,
-            finished_at=datetime.utcnow(),
-            raw_items=result["raw_items"],
-            batch_duplicates=result["batch_duplicates"],
-            invalid=result["invalid"],
-            existing_duplicates=result["existing_duplicates"],
-            inserted=result["inserted"],
-            fetch_errors=result["fetch_errors"],
-            seconds=seconds,
-        ))
-        session.commit()
-    finally:
-        session.close()
+    record_run(started, datetime.utcnow(), result)
     return result
 
 

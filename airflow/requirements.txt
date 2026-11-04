@@ -1,0 +1,7 @@
+# Airflow and SQLAlchemy already ship with the base image; do not pin them here.
+requests>=2.31
+psycopg2-binary>=2.9
+python-dotenv>=1.0
+numpy>=1.26
+faiss-cpu>=1.7.4
+sentence-transformers>=3.0

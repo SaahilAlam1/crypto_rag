@@ -11,23 +11,41 @@ services:
       interval: 5s
       retries: 10
 
-  init:                      # creates tables once, then exits
+  init:                      # creates tables and fixes volume permissions, then exits
     build: .
     env_file: .env.docker
-    command: python -c "from etl.database import init_db; init_db()"
+    user: "0:0"
+    command: sh -c "python -c 'from etl.database import init_db; init_db()' && mkdir -p /faiss /hf && chown -R 50000:0 /faiss /hf"
+    volumes: [faiss:/faiss, hf_cache:/hf]
     depends_on:
       db: {condition: service_healthy}
 
-  etl:                       # hourly ETL + index rebuild
-    build: .
+  airflow:                   # scheduler + web UI at http://localhost:8080
+    build:
+      context: .
+      dockerfile: airflow/Dockerfile
     env_file: .env.docker
-    command: python -m etl.scheduler
+    environment:
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "true"   # local use only: no login
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: sqlite:////opt/airflow/state/airflow.db
+      PYTHONPATH: /opt/project
+      FAISS_INDEX_DIR: /opt/airflow/data/faiss_index
+      HF_HOME: /opt/airflow/hf
+    command: standalone
+    ports: ["127.0.0.1:8080:8080"]
     restart: unless-stopped
-    volumes: [faiss:/app/data, hf_cache:/root/.cache/huggingface]
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags
+      - ./etl:/opt/project/etl:ro
+      - ./rag:/opt/project/rag:ro
+      - airflow_state:/opt/airflow/state
+      - faiss:/opt/airflow/data
+      - hf_cache:/opt/airflow/hf
     depends_on:
       init: {condition: service_completed_successfully}
 
-  app:                       # Streamlit UI
+  app:                       # Streamlit UI at http://localhost:8501
     build: .
     env_file: .env.docker
     command: streamlit run app.py --server.address 0.0.0.0 --server.port 8501 --server.headless true
@@ -36,7 +54,18 @@ services:
     depends_on:
       init: {condition: service_completed_successfully}
 
+  etl:                       # old APScheduler job, kept as a fallback (not started by default)
+    build: .
+    env_file: .env.docker
+    command: python -m etl.scheduler
+    restart: unless-stopped
+    profiles: ["legacy"]
+    volumes: [faiss:/app/data, hf_cache:/root/.cache/huggingface]
+    depends_on:
+      init: {condition: service_completed_successfully}
+
 volumes:
   pgdata:
   faiss:
   hf_cache:
+  airflow_state:

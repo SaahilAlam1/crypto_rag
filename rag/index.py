@@ -1,4 +1,5 @@
 import json
+import os
 from functools import lru_cache
 from pathlib import Path
 
@@ -8,7 +9,7 @@ from sentence_transformers import SentenceTransformer
 
 from etl.database import NewsArticle, SessionLocal
 
-INDEX_DIR = Path("data/faiss_index")
+INDEX_DIR = Path(os.getenv("FAISS_INDEX_DIR", "data/faiss_index"))
 MODEL_NAME = "all-MiniLM-L6-v2"
 
 _cache: dict = {"mtime": None, "index": None, "docs": None}

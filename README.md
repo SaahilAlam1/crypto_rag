@@ -189,7 +189,7 @@ Run ETL automatically with cron:
 
 ## ⚡ Performance
 
-- **Ingestion**: ~54 articles in under 30 seconds (5 pages)
-- **Vector Search**: Sub-second retrieval with FAISS
+- **ETL Pipeline**: 28 logged runs (Apache Airflow in Docker), ~76 articles/run in ~14s average runtime, ~70% deduplication rate, and 641 unique articles in PostgreSQL + FAISS.
+- **RAG Retrieval (30-question benchmark)**: 100.0% (30/30) Hit@5 (Recall@5), 90.0% (27/30) Hit@1, 0.944 MRR@5, and 8.74 ms (p50) / 28.12 ms (p95) FAISS search latency.
 - **Database**: Indexed queries for fast analytics
 - **UI**: Cached FAISS index for instant startup
